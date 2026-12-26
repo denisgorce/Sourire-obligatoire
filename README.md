@@ -1,7 +1,11 @@
-# La Cage aux Sourires | The Smiling Cage | Клетка улыбок
+# Le Sourire obligatoire | Mandatory Smile | Обязательная улыбка
 
-Jeu de plateforme 2D solo, horreur de mascottes, 5 chapitres, 2 fins. Univers, personnages et décors originaux.
+Jeu de plateforme 2D solo, horreur de mascottes, 5 chapitres, 2 fins. Une fête foraine abandonnée, un hôpital des jouets, des néons qui se rallument.
 Android 7+ (smartphone et tablette), hors ligne. Français, anglais, russe.
+
+![Gotchi court dans la fête foraine](docs/gotchi.gif)
+
+**Gotchi : personnage créé et dessiné par Polina.**
 
 ## Obtenir l'APK
 
@@ -21,7 +25,8 @@ Tout est dans `app/src/main/assets/www` :
 | `js/dessin.js`, `js/scene.js`, `js/vignettes.js` | Personnages, décors, scènes |
 | `js/son.js` | Musiques et bruitages |
 | `js/jeu.js` | Menus, commandes tactiles, sauvegarde |
-| `music/` | Les 3 bandes-son |
+| `img/` | Dessins de Gotchi : une image par pose, `anim.png` pour la course, le saut et la joie |
+| `music/` | Les 8 bandes-son |
 
 Test sur ordinateur : ouvrir `index.html` dans Chrome.
 

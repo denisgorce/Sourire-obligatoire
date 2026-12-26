@@ -2,10 +2,13 @@
 var T = 32;
 var PHY = {
   w: 20, h: 28, run: 205, walk: 92, acc: 1700, airAcc: 1250, fric: 2100, g: 1500, gUp: 1350,
-  jump: 545, maxFall: 640, coyote: 0.1, buffer: 0.13, slide: 85, wjx: 225, wjy: 510, wjLock: 0.15,
+  jump: 545, maxFall: 640, coyote: 0.1, buffer: 0.13, slide: 42, wjx: 225, wjy: 510, wjLock: 0.12,
+  grimpe: 440, prise: 6, coutMur: 9, ailes: 3, aile: 235, rebord: 310,
   dashV: 480, dashT: 0.17, dashCd: 0.35, hookV: 600, hookR: 215, hookUp: 430, hookOut: 215,
   lampR: 230, lampCd: 3.2, uvT: 6, stun: 2.5
 };
+/* Bonus temporaires : durée en secondes */
+var BONUS = { bouclier: 15, ailes: 10, aimant: 12, ouate: 12, temps: 8 };
 var VIDE = 0, DUR = 1, PLANCHE = 2, CHAGRIN = 3, TESSON = 4;
 
 function hit(a, b) { return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y; }
@@ -27,7 +30,7 @@ function Monde(def, opt) {
   this.cp = -1; this.spawn = { x: def.start[0] * T, y: def.start[1] * T - PHY.h };
   this.shards = 0; this.bruit = 0; this.nx = 0; this.ny = 0; this.nr = 0;
   this.lampCd = 0; this.lampT = 0; this.chase = null; this.over = false; this.dark = 0;
-  this.boss = null; this.ordre = [];
+  this.boss = null; this.ordre = []; this.bon = { bouclier: 0, ailes: 0, aimant: 0, ouate: 0, temps: 0 };
   for (var i = 0; i < this.ents.length; i++) this.init(this.ents[i]);
   this.p = this.neuf();
 }
@@ -36,7 +39,8 @@ var M = Monde.prototype;
 M.neuf = function () {
   return { x: this.spawn.x, y: this.spawn.y, w: PHY.w, h: PHY.h, vx: 0, vy: 0, dir: 1, sol: false, mur: 0,
     coy: 0, buf: 0, lock: 0, dash: 0, dcd: 0, canDash: true, dx: 1, hook: null, hookDone: null, hookT: 0, st: this.maxSt, wind: 0,
-    hp: this.maxHp, inv: 0, sx: this.spawn.x, sy: this.spawn.y, ride: null, act: null, step: 0, fallV: 0, held: false, dead: 0, drop: 0, still: 0 };
+    hp: this.maxHp, inv: 0, sx: this.spawn.x, sy: this.spawn.y, ride: null, act: null, step: 0, fallV: 0, held: false, dead: 0, drop: 0, still: 0,
+    ailes: PHY.ailes, bat: 0, murT: 0, cote: 0, grip: 0, gripT: 0 };
 };
 M.init = function (e) {
   if (e.k === 'mobile') { e.x0 = e.x; e.y0 = e.y; e.h = 12; e.px = 0; e.py = 0; this.bouge(e); }
@@ -60,6 +64,7 @@ M.tile = function (cx, cy) {
   return this.g[cy * this.w + cx];
 };
 M.noise = function (x, y, r) {
+  if (this.bon.ouate > 0) return;
   r *= this.quiet; this.nx = x; this.ny = y; this.nr = r; this.bruit = Math.max(this.bruit, r);
   for (var i = 0; i < this.ents.length; i++) {
     var e = this.ents[i];
@@ -122,15 +127,26 @@ M.moveY = function (p, d) {
 };
 M.contactMur = function (p) {
   var y0 = Math.floor((p.y + 5) / T), y1 = Math.floor((p.y + p.h - 5) / T), y;
-  for (y = y0; y <= y1; y++) if (this.tile(Math.floor((p.x + p.w + 2) / T), y) === DUR) return 1;
-  for (y = y0; y <= y1; y++) if (this.tile(Math.floor((p.x - 2) / T), y) === DUR) return -1;
+  for (y = y0; y <= y1; y++) if (this.tile(Math.floor((p.x + p.w + PHY.prise) / T), y) === DUR) return 1;
+  for (y = y0; y <= y1; y++) if (this.tile(Math.floor((p.x - PHY.prise) / T), y) === DUR) return -1;
   return 0;
 };
+/* Rebord à portée : les pattes touchent encore le mur, la tête est déjà au-dessus */
+M.rebord = function (p, c) {
+  var x = Math.floor((c > 0 ? p.x + p.w + 4 : p.x - 4) / T), cy = Math.floor((p.y + p.h - 2) / T);
+  return this.tile(x, cy) === DUR && this.tile(x, cy - 1) !== DUR && p.y + p.h - cy * T < 24;
+};
+M.presSol = function (p) {
+  if (p.vy <= 0) return false;
+  var cy = Math.floor((p.y + p.h + p.vy * PHY.buffer) / T);
+  for (var x = Math.floor(p.x / T); x <= Math.floor((p.x + p.w - 0.01) / T); x++) { var t = this.tile(x, cy); if (t === DUR || t === PLANCHE) return true; }
+  return false;
+};
 
-/* ---- Biscuit ----  inp : {x:-1..1, saut, sautP, elanP, lampeP, filP, act, bas} */
+/* ---- Gotchi ----  inp : {x:-1..1, saut, sautP, elanP, lampeP, filP, act, bas} */
 M.joueur = function (dt, inp) {
   var p = this.p, ax = Math.abs(inp.x) < 0.22 ? 0 : inp.x, i, e;
-  p.coy -= dt; p.buf -= dt; p.lock -= dt; p.dcd -= dt; p.inv -= dt; p.wind -= dt; p.drop -= dt; p.hookT -= dt;
+  p.coy -= dt; p.buf -= dt; p.lock -= dt; p.dcd -= dt; p.inv -= dt; p.wind -= dt; p.drop -= dt; p.hookT -= dt; p.bat -= dt; p.murT -= dt; p.gripT -= dt;
   if (inp.sautP) p.buf = PHY.buffer;
   var court = Math.abs(ax) > 0.62 && p.wind <= 0, vmax = court ? PHY.run : PHY.walk, dir = ax > 0 ? 1 : ax < 0 ? -1 : 0;
   if (p.act) { dir = 0; ax = 0; }
@@ -146,7 +162,7 @@ M.joueur = function (dt, inp) {
     e = p.hook;
     var hx = e.x - (p.x + p.w / 2), hy = e.y - (p.y + p.h / 2), d = Math.sqrt(hx * hx + hy * hy);
     if (d < 20 || p.hookT <= 0) {
-      p.hook = null; p.hookDone = e; p.hookT = 0.12; p.canDash = true;
+      p.hook = null; p.hookDone = e; p.hookT = 0.12; p.canDash = true; p.ailes = PHY.ailes;
       p.vy = -PHY.hookUp; p.vx = (dir || (hx > 0 ? 1 : hx < 0 ? -1 : p.dir)) * PHY.hookOut;
     } else {
       p.vx = hx / d * PHY.hookV; p.vy = hy / d * PHY.hookV;
@@ -178,23 +194,35 @@ M.joueur = function (dt, inp) {
   /* Souffle */
   if (this.chase) p.st = this.maxSt;
   else if (p.sol && dir && court) { p.st -= 11 * dt; if (p.st <= 0) { p.st = 0; p.wind = 1.1; this.say('essouffle'); } }
-  else p.st = Math.min(this.maxSt, p.st + (dir ? 20 : 38) * dt);
+  else if (p.sol) p.st = Math.min(this.maxSt, p.st + (dir ? 24 : 45) * dt);
 
   /* Sauts */
   var wall = !p.sol && this.ab.mur ? this.contactMur(p) : 0;
-  if (p.sol) { p.coy = PHY.coyote; p.canDash = true; p.hookDone = null; }
+  if (p.sol) { p.coy = PHY.coyote; p.canDash = true; p.hookDone = null; p.ailes = PHY.ailes; p.gripT = 0; }
+  if (wall) { p.murT = 0.12; p.cote = wall; }
   if (p.buf > 0) {
     if (inp.bas && p.sol && this.surPlanche(p)) { p.drop = 0.16; p.buf = 0; p.sol = false; p.y += 2; }
     else if (p.coy > 0) { p.vy = -PHY.jump; p.coy = 0; p.buf = 0; p.sol = false; p.held = true; p.y -= 1; this.say('saut'); this.noise(p.x, p.y, 70); }
-    else if (wall) {
-      p.vy = -PHY.wjy; p.vx = -wall * PHY.wjx; p.lock = PHY.wjLock; p.dir = -wall; p.buf = 0; p.held = true; p.canDash = true;
-      this.say('mur'); this.noise(p.x, p.y, 70);
+    else if (p.murT > 0 && !p.sol && (this.chase || p.st >= PHY.coutMur)) {
+      var c = p.cote;
+      if (dir === -c) { /* on pousse à l'opposé : bond vers l'autre côté */
+        p.vy = -PHY.wjy; p.vx = -c * PHY.wjx; p.lock = PHY.wjLock; p.dir = -c; p.gripT = 0; p.buf = 0; p.murT = 0; this.prise(p);
+      } else if (p.vy > -230) { /* sinon : on grimpe le long du même mur */
+        this.moveX(p, c * PHY.prise); p.vx = 0; p.vy = -PHY.grimpe; p.dir = p.grip = c; p.gripT = 0.6; p.buf = 0; this.prise(p);
+      }
+    }
+    else if ((p.ailes > 0 || this.bon.ailes > 0) && !p.sol && p.murT <= 0 && !this.presSol(p)) { /* battement d'ailes */
+      if (this.bon.ailes <= 0) p.ailes--; p.vy = Math.min(p.vy - 40, -PHY.aile); p.bat = 0.3; p.buf = 0; p.held = false; p.fallV = 0; this.say('aile', p.ailes); this.noise(p.x, p.y, 60);
     }
   }
   if (!inp.saut) { if (p.held && p.vy < -160) p.vy *= 0.45; p.held = false; }
   p.vy = Math.min(p.vy + (p.vy < 0 ? PHY.gUp : PHY.g) * dt, PHY.maxFall);
   p.slide = false;
-  if (wall && p.vy > PHY.slide && dir === wall) { p.vy = PHY.slide; p.slide = true; p.dir = wall; }
+  if (wall && dir !== -wall && !inp.bas && p.vy > 0) { var gl = p.st < PHY.coutMur && !this.chase ? 190 : PHY.slide; if (p.vy > gl) p.vy = gl; p.slide = true; p.dir = wall; }
+  /* Aide au rebord : Gotchi se hisse seul en haut du mur */
+  var versMur = p.gripT > 0 && dir !== -p.grip ? p.grip : dir;
+  if (versMur && !p.sol && p.vy > -120 && p.lock <= 0 && this.rebord(p, versMur)) { p.vy = -PHY.rebord; p.grip = versMur; p.gripT = 0.35; }
+  if (p.gripT > 0 && !dir && !this.contactMur(p)) { p.vx = p.grip * 125; p.gripT -= dt * 2; }
 
   this.moveX(p, p.vx * dt);
   var air = !p.sol;
@@ -212,6 +240,7 @@ M.joueur = function (dt, inp) {
     if ((a === DUR || a === PLANCHE) && (b === DUR || b === PLANCHE)) { p.sx = p.x; p.sy = p.y; }
   }
 };
+M.prise = function (p) { p.held = false; p.canDash = true; p.ailes = PHY.ailes; p.fallV = 0; if (!this.chase) p.st = Math.max(0, p.st - PHY.coutMur); this.say('mur'); this.noise(p.x, p.y, 70); };
 M.surPlanche = function (p) {
   if (p.ride) return true;
   var cy = Math.floor((p.y + p.h + 2) / T), ok = false;
@@ -232,7 +261,9 @@ M.crochet = function () {
 M.blesse = function (e, zone) {
   var p = this.p; if (this.over || p.dead > 0) return;
   if (p.inv > 0 && !zone) return;
-  if (p.inv <= 0) { p.hp--; this.say('mal', p.hp); }
+  var pare = this.bon.bouclier > 0 && p.inv <= 0;
+  if (pare) { this.bon.bouclier = 0; this.say('bouclier'); }
+  else if (p.inv <= 0) { p.hp--; this.say('mal', p.hp); }
   p.inv = 1.5; p.act = null; p.hook = null; p.dash = 0;
   if (p.hp <= 0) { this.meurt(); return; }
   if (zone) { p.x = p.sx; p.y = p.sy; p.vx = p.vy = 0; this.say('retour'); }
@@ -240,11 +271,12 @@ M.blesse = function (e, zone) {
 };
 M.meurt = function () { this.p.dead = 1.0; this.p.hp = 0; this.say('mort'); };
 M.reprend = function () {
-  var p = this.p = this.neuf(); p.inv = 1.2; this.chase = null; this.ordre = [];
+  var p = this.p = this.neuf(); p.inv = 1.2; this.chase = null; this.ordre = []; for (var b in this.bon) this.bon[b] = 0;
   for (var i = 0; i < this.ents.length; i++) {
     var e = this.ents[i];
     if (e.k === 'culbute' || e.k === 'pampille') { e.x = e.x0; e.y = e.y0; this.init(e); }
     if (e.k === 'dalle') { e.s = 0; e.tt = 0; }
+    if (e.k === 'bonus') e.tt = 0;
     if (e.k === 'depart') e.done = false;
     if (e.k === 'boss' && e.s !== 'fini') { var n = e.n; this.init(e); e.n = n; }
     if (e.k === 'grille' && e.auto) { e.o = 1; e.ferme = false; }
@@ -256,8 +288,9 @@ M.reprend = function () {
 M.pas = function (dt, inp) {
   var i, e, p = this.p;
   if (this.over) { this.t += dt; return; }
+  if (p.y < -T) { p.y = -T; p.vy = Math.max(0, p.vy); }
   this.t += dt; this.bruit = Math.max(0, this.bruit - 380 * dt);
-  this.lampCd -= dt; this.lampT -= dt;
+  this.lampCd -= dt; this.lampT -= dt; for (i in this.bon) if (this.bon[i] > 0) this.bon[i] -= dt;
   if (!this.trie) this.tri();
   for (i = 0; i < this.plats.length; i++) if (this.plats[i].k === 'mobile') this.bouge(this.plats[i]);
   if (p.dead > 0) { p.dead -= dt; if (p.dead <= 0) this.reprend(); return; }
@@ -301,8 +334,9 @@ M.pas = function (dt, inp) {
   }
   if (p.dead > 0) return;
   for (i = 0; i < this.ents.length; i++) { this.ent(this.ents[i], dt); if (p !== this.p || p.dead > 0) return; }
-  if (this.chase) this.parade(dt);
-  if (this.boss) this.sourire(this.boss, dt);
+  var lent = this.bon.temps > 0 ? 0.45 : 1;
+  if (this.chase) this.parade(dt * lent);
+  if (this.boss) this.sourire(this.boss, dt * lent);
 };
 M.tri = function () {
   var f = function (l) { return function (e) { return l.indexOf(e.k) >= 0; }; };
@@ -335,6 +369,7 @@ M.ent = function (e, dt) {
   var p = this.p, i;
   switch (e.k) {
     case 'eclat': case 'cassette': case 'don':
+      if (e.k === 'eclat' && !e.pris && this.bon.aimant > 0) { var ax = p.x + 10 - e.x, ay = p.y + 14 - e.y, ad = Math.sqrt(ax * ax + ay * ay); if (ad < 190 && ad > 1) { e.x += ax / ad * 430 * dt; e.y += ay / ad * 430 * dt; } }
       if (!e.pris && hit(p, { x: e.x - 14, y: e.y - 14, w: 28, h: 28 })) {
         e.pris = true; if (e.k === 'eclat') this.shards++; if (e.k === 'don') this.ab[e.ab] = true; this.say(e.k, e);
       } break;
@@ -360,8 +395,11 @@ M.ent = function (e, dt) {
       } break;
     case 'ascenseur':
       if (this.pret() && hit(p, { x: e.x - 16, y: e.y - 60, w: 32, h: 60 }) && p.sol) { this.over = true; this.chase = null; this.say('fini', e); } break;
-    case 'culbute': this.culbute(e, dt); break;
-    case 'pampille': this.pampille(e, dt); break;
+    case 'culbute': this.culbute(e, this.bon.temps > 0 ? dt * 0.45 : dt); break;
+    case 'pampille': this.pampille(e, this.bon.temps > 0 ? dt * 0.45 : dt); break;
+    case 'bonus':
+      if (e.tt > 0) { e.tt -= dt; break; }
+      if (hit(p, { x: e.x - 16, y: e.y - 16, w: 32, h: 32 })) { this.bon[e.b] = BONUS[e.b]; e.tt = 30; this.say('bonus', e); } break;
   }
 };
 /* Dame Culbute : aveugle, roule vers le bruit */
@@ -400,6 +438,7 @@ M.parade = function (dt) {
   var c = this.chase, p = this.p, gap = p.x - c.x; c.t += dt;
   var but = Math.min(this.opt.doux ? 156 : 186, 60 + c.t * 80); if (gap > 540) but = 250; if (gap > 760) but = 420;
   c.v = toward(c.v, but, 260 * dt); c.x += c.v * dt; c.gap = gap;
+  if (c.x > p.x - 4 && c.t > 1 && this.bon.bouclier > 0) { this.bon.bouclier = 0; c.x -= 300; c.v = 0; p.inv = 1; this.say('bouclier'); return; }
   if (c.x > p.x - 4 && c.t > 1) { this.p.hp = 0; this.say('mal', 0); this.meurt(); return; }
   if (p.x > c.fin) {
     this.chase = null;
@@ -448,4 +487,4 @@ M.sourire = function (b, dt) {
 };
 M.ferme = function () { for (var i = 0; i < this.ents.length; i++) if (this.ents[i].k === 'grille' && this.ents[i].auto) this.ents[i].ferme = true; };
 
-if (typeof module !== 'undefined') module.exports = { Monde: Monde, T: T, PHY: PHY };
+if (typeof module !== 'undefined') module.exports = { Monde: Monde, T: T, PHY: PHY, BONUS: BONUS };

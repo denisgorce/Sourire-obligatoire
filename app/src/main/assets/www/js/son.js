@@ -1,5 +1,6 @@
 /* Musiques (fichiers fournis) et bruitages synthétisés. */
-var PISTES = ['the_smiling_cage', 'gemini_music', 'le_sourire_obligatoire'];
+var PISTES = ['the_smiling_cage', 'gemini_music', 'le_sourire_obligatoire', 'tete_en_plastique', 'behind_the_painted_grin', 'gemini_music_1', 'gemini_music_2', 'gemini_music_3'];
+var NOMS_PISTES = ['The Smiling Cage', 'Gemini Music', 'Le Sourire obligatoire', 'Tête en plastique', 'Behind the Painted Grin', 'Gemini Music 1', 'Gemini Music 2', 'Gemini Music 3'];
 var Son = {
   ctx: null, vm: 0.6, vs: 0.8, el: null, cur: -1, cible: 0, mult: 1,
   init: function () { if (this.ctx) { if (this.ctx.state === 'suspended') this.ctx.resume(); return; } var A = window.AudioContext || window.webkitAudioContext; if (!A) return; try { this.ctx = new A(); this.out = this.ctx.createGain(); this.out.gain.value = this.vs; this.out.connect(this.ctx.destination); var n = this.ctx.sampleRate, b = this.ctx.createBuffer(1, n, n), d = b.getChannelData(0); for (var i = 0; i < n; i++) d[i] = Math.random() * 2 - 1; this.br = b; } catch (e) { this.ctx = null; } },
@@ -15,6 +16,10 @@ var Son = {
     var s = this; switch (n) {
       case 'saut': s.note(420, 0.14, { f: 760, v: 0.1, t: 'triangle' }); break;
       case 'mur': s.note(520, 0.12, { f: 900, v: 0.1, t: 'triangle' }); s.bruit(0.05, { h: 2600, v: 0.1 }); break;
+      case 'aile': s.note(988 - p * 110, 0.06, { v: 0.05, t: 'square' }); s.note(1319 - p * 140, 0.09, { v: 0.05, t: 'square', q: 0.06 }); break;
+      case 'bonus': [660, 880, 1320].forEach(function (f, i) { s.cloche(f, 0.1, i * 0.06); }); break;
+      case 'bouclier': s.cloche(1760, 0.16); s.bruit(0.3, { h: 5200, f: 1800, v: 0.2 }); break;
+      case 'finBonus': s.note(620, 0.22, { f: 330, v: 0.09, t: 'triangle' }); break;
       case 'pas': s.note(p ? 1500 + Math.random() * 300 : 1150, 0.04, { v: p ? 0.05 : 0.016, t: 'triangle' }); s.bruit(0.03, { h: 3400, v: p ? 0.06 : 0.015 }); break;
       case 'pose': s.bruit(0.12, { h: 260, v: clamp(p / 1800, 0.08, 0.35), t: 'lowpass' }); s.note(1300, 0.06, { v: 0.05 }); break;
       case 'eclat': s.cloche(1320 + Math.random() * 260, 0.08); s.cloche(1980, 0.05, 0.07); break;

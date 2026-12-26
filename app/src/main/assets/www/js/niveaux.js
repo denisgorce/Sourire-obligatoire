@@ -10,6 +10,7 @@ var NIVEAUX = (function () {
   n.e = function (k, x, y, o) { this.ents.push(Object.assign({ k: k, x: x * S, y: y * S }, o || {})); return this; };
   n.c = function (k, x, y, o) { return this.e(k, x + 0.5, y, o); };
   n.or = function (l) { for (var i = 0; i < l.length; i++) this.e('eclat', l[i][0] + 0.5, l[i][1] + 0.5); return this; };
+  n.bonus = function (l) { for (var i = 0; i < l.length; i++) this.e('bonus', l[i][0] + 0.5, l[i][1] + 0.4, { b: l[i][2] }); return this; };
   n.cp = function (x, y) { return this.c('veilleuse', x, y, { n: this.ncp++ }); };
   n.note = function (x, y, w, h, cle) { return this.e('note', x, y, { w: w * S, h: h * S, cle: cle }); };
   n.mob = function (x, y, w, dx, dy, per, ph) { return this.e('mobile', x, y, { w: w * S, dx: dx * S, dy: dy * S, per: per, ph: ph || 0 }); };
@@ -95,12 +96,17 @@ var NIVEAUX = (function () {
     .c('sortie', 119, 18, { vis: false }).c('pupitre', 106, 18, { vis: false })
     .or([[8, 17], [12, 17], [20, 12], [27, 12], [43, 12], [43, 9], [50, 8], [57, 7], [62, 6], [66, 1], [72, 8], [77, 8], [80, 12]]);
 
+  a.bonus([[28, 13, 'aimant'], [72, 13, 'ouate'], [110, 13, 'ailes'], [131, 13, 'bouclier']]);
+  b.bonus([[41, 15, 'aimant'], [81, 15, 'bouclier'], [100, 15, 'temps'], [124, 15, 'ailes']]);
+  c.bonus([[22, 67, 'aimant'], [23, 57, 'ailes'], [13, 46, 'bouclier'], [23, 35, 'ouate'], [21, 23, 'temps']]);
+  d.bonus([[35, 13, 'ailes'], [73, 13, 'bouclier'], [121, 13, 'temps'], [185, 13, 'ailes'], [225, 13, 'bouclier']]);
+  f.bonus([[14, 17, 'aimant'], [31, 17, 'ouate'], [68, 9, 'temps'], [81, 17, 'bouclier'], [94, 14, 'bouclier'], [118, 14, 'temps']]);
   return [
     a.fin(2, 14, { theme: 'atrium', ab: {}, musique: 1 }),
-    b.fin(2, 16, { theme: 'galerie', ab: { mur: 1 }, musique: 2 }),
-    c.fin(3, 68, { theme: 'soussol', ab: { mur: 1, lampe: 1 }, musique: 1 }),
-    d.fin(2, 14, { theme: 'archives', ab: { mur: 1, lampe: 1, elan: 1 }, musique: 2 }),
-    f.fin(2, 18, { theme: 'scene', ab: { mur: 1, lampe: 1, elan: 1, fil: 1 }, musique: 0 })
+    b.fin(2, 16, { theme: 'galerie', ab: { mur: 1 }, musique: 3 }),
+    c.fin(3, 68, { theme: 'soussol', ab: { mur: 1, lampe: 1 }, musique: 7 }),
+    d.fin(2, 14, { theme: 'archives', ab: { mur: 1, lampe: 1, elan: 1 }, musique: 0 }),
+    f.fin(2, 18, { theme: 'scene', ab: { mur: 1, lampe: 1, elan: 1, fil: 1 }, musique: 2 })
   ];
 })();
 if (typeof module !== 'undefined') module.exports = NIVEAUX;

@@ -27,17 +27,17 @@ jobs:
         run: gradle :app:assembleRelease --no-daemon --stacktrace
 
       - name: Nommer l'APK
-        run: cp app/build/outputs/apk/release/app-release.apk "CageSourires-1.0.${{ github.run_number }}.apk"
+        run: cp app/build/outputs/apk/release/app-release.apk "SourireObligatoire-1.0.${{ github.run_number }}.apk"
 
       - uses: actions/upload-artifact@v4
         with:
-          name: CageSourires-apk
-          path: CageSourires-*.apk
+          name: SourireObligatoire-apk
+          path: SourireObligatoire-*.apk
 
       - name: Publier la version
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "v1.0.${GITHUB_RUN_NUMBER}" CageSourires-*.apk \
-            --target "$GITHUB_SHA" --title "La Cage aux Sourires 1.0.${GITHUB_RUN_NUMBER}" --notes "APK smartphone et tablette" \
-            || gh release upload "v1.0.${GITHUB_RUN_NUMBER}" CageSourires-*.apk --clobber
+          gh release create "v1.0.${GITHUB_RUN_NUMBER}" SourireObligatoire-*.apk \
+            --target "$GITHUB_SHA" --title "Le Sourire obligatoire 1.0.${GITHUB_RUN_NUMBER}" --notes "APK smartphone et tablette" \
+            || gh release upload "v1.0.${GITHUB_RUN_NUMBER}" SourireObligatoire-*.apk --clobber
