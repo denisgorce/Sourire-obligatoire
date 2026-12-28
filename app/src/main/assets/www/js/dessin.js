@@ -8,6 +8,19 @@ var THEMES = {
   archives: { fond: ['#061420', '#1a4a5c'], brume: '80,150,170', haut: '#d6c08e', bloc: '#40364a', bloc2: '#342b3e', motif: '#645467', pl: '#b99c78', ombre: 0.12, neon: ['#5fdcff', '#ffb04f', '#ff5f9a'], led: '#5fdcff', roue: 1, tuyau: 1 },
   scene: { fond: ['#16041f', '#3f0a3a'], brume: '150,50,130', haut: '#f0b85a', bloc: '#47233a', bloc2: '#3a1c30', motif: '#6d3a55', pl: '#e0a65a', ombre: 0.1, neon: ['#ff3f8a', '#ffd25a', '#b07bff'], led: '#ff6fb8', tuyau: 1 }
 };
+/* Couleurs propres à certains niveaux */
+var VARIANTES = {
+  vestiaire: { fond: ['#1a0d33', '#5a2a66'], brume: '180,90,170', haut: '#e0b9d0', pl: '#c58fc0', bloc: '#493059', bloc2: '#3d284b', motif: '#6d4c80', neon: ['#ff8f5f', '#ff5fc8', '#8fd0ff'], led: '#ffb35c' },
+  roue: { fond: ['#070b26', '#274a86'], neon: ['#5fd8ff', '#ff5fd2', '#ffd25a'], led: '#5fd8ff', roue: 0, tuyau: 0 },
+  glaces: { fond: ['#081a36', '#2a5a8a'], brume: '120,180,230', haut: '#c8e6f5', pl: '#a9d0e8', bloc: '#34486e', bloc2: '#2b3c5e', motif: '#53709c', neon: ['#8fe6ff', '#c9a4ff', '#ff9fe0'], led: '#8fe6ff', ombre: 0.3 },
+  atelier: { fond: ['#2a1010', '#7a3a2a'], brume: '220,130,80', haut: '#f0c98a', pl: '#e0a870', bloc: '#5a3430', bloc2: '#4b2a28', motif: '#80504a', neon: ['#ffd25a', '#ff7a4f', '#ff5fae'], led: '#ffd25a', ombre: 0.2, tuyau: 0 },
+  chaine: { fond: ['#1a0d08', '#4a2a18'], brume: '200,110,60', haut: '#e0b080', pl: '#c48a5a', bloc: '#4a3a34', bloc2: '#3d302b', motif: '#6a564c', neon: ['#ff8a3f', '#ffd25a', '#ff5f5f'], led: '#ff8a3f', ombre: 0.18 },
+  cuves: { fond: ['#0a0418', '#2a1050'], brume: '130,80,200', haut: '#b8a4e0', pl: '#9a88c8', bloc: '#352a5a', bloc2: '#2b224a', motif: '#54458a', neon: ['#b07bff', '#5fd8ff', '#ff5fae'], led: '#b07bff', ombre: 0.18 },
+  train: { fond: ['#04140c', '#124a30'], brume: '80,180,110', haut: '#a8d8a0', pl: '#86b088', bloc: '#243f38', bloc2: '#1d3430', motif: '#3f6458', neon: ['#7bff6a', '#b07bff', '#ff5f9a'], led: '#7bff6a', ombre: 0.24 },
+  parade: { fond: ['#2a0a08', '#8a2f1a'], brume: '240,120,60', haut: '#f5c878', pl: '#e0a060', bloc: '#4d2a2a', bloc2: '#402222', motif: '#734040', neon: ['#ffb03f', '#ff4f4f', '#ffe08a'], led: '#ffb03f', ombre: 0.02 },
+  coulisses: { fond: ['#0a0a20', '#2a2050'], brume: '110,90,180', haut: '#d8b070', pl: '#b8905a', bloc: '#37304a', bloc2: '#2d273e', motif: '#564c70', neon: ['#ffd25a', '#ff5f8f', '#7ba8ff'], led: '#ffd25a' },
+  cintres: { fond: ['#08081c', '#3a1450'], brume: '120,80,190', haut: '#c8b8f0', pl: '#a898d8', bloc: '#372c56', bloc2: '#2d2448', motif: '#574a80', neon: ['#7bd0ff', '#ff5fd2', '#ffd25a'], led: '#7bd0ff', tuyau: 0 }
+};
 function Dessin(cv) { this.cv = cv; this.c = cv.getContext('2d', { alpha: false }); this.cam = { x: 0, y: 0 }; this.sec = 0; this.parts = []; this.noirA = 0; this.flash = 0; this.dk = document.createElement('canvas'); this.dc = this.dk.getContext('2d'); this.halo = this.fairehalo(); this.t = 0; this.tag = []; }
 var D = Dessin.prototype;
 function toile(w, h, s) { var c = document.createElement('canvas'); c.width = Math.ceil(w * s); c.height = Math.ceil(h * s); var x = c.getContext('2d'); x.scale(s, s); return [c, x]; }
@@ -60,7 +73,7 @@ function baraque(c, x, y, w, h, col, col2, n) {
   c.save(); c.translate(x + w / 2, y - h * 1.02 - 40); halo(c, 0, 0, 100, col2, 0.42); neon(c, col2, 5, function () { forme(c, n, 30); }, 1.1); c.restore();
 }
 D.prepare = function (W) {
-  this.W = W; this.th = THEMES[W.def.theme]; this.parts = []; this.tag = []; this.noirA = 0; this.lg = opt.l;
+  this.W = W; this.th = Object.assign({}, THEMES[W.def.theme], VARIANTES[W.def.var] || {}); this.parts = []; this.tag = []; this.noirA = 0; this.lg = opt.l;
   var s = Math.min(this.s, 2), i, self = this;
   this.chunks = []; var CW = 16; this.CW = CW * T; this.spr = {};
   for (var cy = 0; cy < Math.ceil(W.h / 16); cy++) for (var cx = 0; cx < Math.ceil(W.w / CW); cx++) {
@@ -70,6 +83,7 @@ D.prepare = function (W) {
   this.LW = 1280; this.LH = 800;
   this.plans = [[0.18, 0.12], [0.42, 0.3]].map(function (f, n) {
     var a = toile(self.LW, self.LH, Math.min(s, 1.5)); self['fond_' + W.def.theme](a[1], n, false);
+    if (n && W.def.haut && W.def.theme !== 'atrium') { a[1].globalCompositeOperation = 'destination-over'; a[1].drawImage(a[0], 0, -330, self.LW, self.LH); a[1].globalCompositeOperation = 'source-over'; }
     return { c: a[0], fx: f[0], fy: f[1] };
   });
   this.pluie = null;
@@ -193,16 +207,9 @@ D.foire = function (c, w, h, t, sol, vit) {
   for (x = -(t * vit * 0.3 * k) % W0; x < w; x += W0) c.drawImage(f[0], x, y, W0 + 1, 800 * k); c.save(); c.translate(w * (h > w ? 0.82 : 0.47), sol - 250 * k); c.rotate(t * 0.07); c.drawImage(f[2], -230 * k, -230 * k, 460 * k, 460 * k); c.restore(); for (x = -(t * vit * k) % W0; x < w; x += W0) c.drawImage(f[1], x, y, W0 + 1, 800 * k); for (x = -(t * vit * 1.3 * k) % W0; x < w; x += W0) c.drawImage(f[3], x, -4 * k, W0 + 1, 120 * k);
   c.fillStyle = '#0a0922'; c.fillRect(0, sol + 10 * k, w, h - sol); var e = 34 * k, g = c.createLinearGradient(0, sol, 0, sol + e); g.addColorStop(0, '#a9c0de'); g.addColorStop(0.28, '#7f8fc0'); g.addColorStop(0.3, '#1b1838'); g.addColorStop(1, '#121029'); c.fillStyle = g; c.fillRect(0, sol, w, e); c.fillStyle = 'rgba(255,255,255,.7)'; c.fillRect(0, sol + 1, w, 2 * k); c.fillStyle = 'rgba(255,79,200,.35)'; var pas = 220 * k, d = -(t * vit * 1.8 * k) % pas; for (x = d - pas; x < w; x += pas) { c.fillStyle = 'rgba(255,79,200,.3)'; c.fillRect(x + 20 * k, sol + 3 * k, 46 * k, 6 * k); c.fillStyle = 'rgba(12,8,30,.5)'; c.fillRect(x, sol, 2 * k, 10 * k); halo(c, x + 120 * k, sol + 26 * k, 60 * k, '#5dffa0', 0.4); c.fillStyle = '#5dffa0'; c.fillRect(x + 90 * k, sol + 24 * k, 60 * k, 4 * k); c.fillStyle = '#e8fff2'; c.fillRect(x + 94 * k, sol + 25.2 * k, 52 * k, 1.5 * k); }
 };
-/* Enseignes suspendues dans le niveau. k : mot de TXT.neons ou forme, y et x en cases */
-var SIGNES = {
-  atrium: [[24.5, 8.4, 0, 0], [72.5, 8.4, 1, 1], [96.5, 8.6, 'sourire', 2], [106.6, 8.8, 'bouton', 0], [141.5, 9, 'fleche', 0]],
-  galerie: [[10, 11.2, 0, 1], [69, 11, 2, 0], [133, 11, 1, 2], [143, 11.6, 'fleche', 0]],
-  soussol: [[13, 62.4, 1, 0], [17.5, 41.4, 2, 1], [27, 32, 'aiguille', 0], [12, 20, 0, 1], [18, 8.6, 'coeur', 0]],
-  archives: [[11, 9, 'etoile', 1], [36.5, 8.6, 0, 0], [72.5, 8.6, 3, 2], [99, 8.6, 'fleche', 2], [130, 7.8, 'fleche', 2], [170, 7.8, 'fleche', 2], [187, 8.4, 0, 0], [228, 8.4, 'fleche', 2], [252, 8.6, 'sourire', 1]],
-  scene: [[10, 12.6, 2, 0], [36.5, 12.8, 'coeur', 0], [83.5, 12.6, 3, 1]]
-};
+/* Enseignes suspendues : def.signes = [x, y, mot de TXT.neons ou forme, couleur] */
 D.enseignes = function (c, W, t, X, Y) {
-  var l = SIGNES[W.def.theme] || [], i, s, th = this.th, mots = TXT[opt.l].neons;
+  var l = W.def.signes || [], i, s, th = this.th, mots = TXT[opt.l].neons;
   for (i = 0; i < l.length; i++) { s = l[i]; var x = s[0] * T, y = s[1] * T; if (x < X - 220 || x > X + this.vw + 220 || y < Y - 120 || y > Y + this.vh + 120) continue; var txt = typeof s[2] === 'number' ? (s[2] === 3 ? '17:00' : mots[s[2]]) : null, col = th.neon[s[3]], cle = 'n' + s[2] + s[3] + opt.l, im = this.spr[cle];
     if (!im) { var q = toile(360, 150, Math.min(this.s, 2)); q[1].translate(180, 75); if (txt) { var z = q[1]; z.font = '700 34px Andika, sans-serif'; var lt = Math.min(250, z.measureText(txt).width) / 2 + 22; z.fillStyle = 'rgba(11,9,32,.94)'; rr(z, -lt, -30, lt * 2, 60, 12); z.fill(); neon(z, col, 3, function () { z.rect(-lt + 5, -25, lt * 2 - 10, 50); }, this.s * 0.45); neonTexte(z, txt, 0, 2, 34, col, 250, this.s * 0.6); } else neon(q[1], col, 6, function () { forme(q[1], s[2], 32); }, this.s * 0.7); im = this.spr[cle] = q[0]; }
     var f = 1, a = Math.floor(t * 14) + i * 97; if (alea(Math.floor(t / 3.1) + i * 5) < 0.4 && t % 3.1 < 0.7 && alea(a) < 0.55) f = 0.25; if (s[2] === 'fleche') f *= 0.62 + 0.38 * Math.sin(t * 6);

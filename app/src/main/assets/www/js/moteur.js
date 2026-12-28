@@ -44,17 +44,25 @@ M.neuf = function () {
 };
 M.init = function (e) {
   if (e.k === 'mobile') { e.x0 = e.x; e.y0 = e.y; e.h = 12; e.px = 0; e.py = 0; this.bouge(e); }
+  if (e.k === 'dentier') { e.x0 = e.x; e.w = 26; e.h = 18; e.d = e.d || 1; e.st = 0; }
+  if (e.k === 'pendule') { e.bx = e.x; e.by = e.y + e.l; }
+  if (e.k === 'presse') { e.d = 0; e.ht = 34; }
+  if (e.k === 'ballon' || e.k === 'ressort') e.tt = 0;
+  if (e.k === 'patient') { e.p = e.p || 0; e.done = e.done || false; }
   if (e.k === 'dalle') { e.h = 12; e.s = 0; e.tt = 0; }
   if (e.k === 'uv') { e.h = 10; e.tt = 0; }
   if (e.k === 'grille') e.o = e.o || 0;
   if (e.k === 'culbute') { e.x0 = e.x; e.y0 = e.y; e.w = 40; e.h = 50; e.d = 1; e.s = 'ronde'; e.st = 0; e.tt = 0; e.vx = 0; e.a = 0; }
   if (e.k === 'pampille') { e.x0 = e.x; e.y0 = e.y; e.w = 46; e.h = 40; e.s = 'guet'; e.st = 0; e.tt = 0; e.vu = 0; }
-  if (e.k === 'boss') { this.boss = e; e.s = 'dort'; e.tt = 0; e.n = 0; e.ph = 0; e.oeil = 0; e.objs = []; e.regard = 0; }
+  if (e.k === 'boss') { this.boss = e; e.s = 'dort'; e.tt = 0; e.n = 0; e.ph = 0; e.oeil = 0; e.objs = []; e.regard = 0; e.libre = false; }
   if (e.k === 'vanne') { e.p = e.p || 0; e.done = e.done || false; }
 };
+/* Plateforme : va-et-vient, cercle (ray) ou ligne sans retour (lin) */
 M.bouge = function (e) {
-  var a = (1 - Math.cos((this.t / e.per + (e.ph || 0)) * Math.PI * 2)) / 2, nx = e.x0 + e.dx * a, ny = e.y0 + e.dy * a;
-  e.px = nx - e.x; e.py = ny - e.y; e.x = nx; e.y = ny;
+  var u = this.t / e.per + (e.ph || 0), nx, ny, a;
+  if (e.ray) { a = u * Math.PI * 2; nx = e.x0 + Math.cos(a) * e.ray; ny = e.y0 + Math.sin(a) * e.ray; }
+  else { a = e.lin ? u - Math.floor(u) : (1 - Math.cos(u * Math.PI * 2)) / 2; nx = e.x0 + e.dx * a; ny = e.y0 + e.dy * a; }
+  e.px = nx - e.x; e.py = ny - e.y; if (Math.abs(e.px) > 200 || Math.abs(e.py) > 200) e.px = e.py = 0; e.x = nx; e.y = ny;
 };
 M.say = function (t, d) { this.ev.push([t, d]); };
 M.tile = function (cx, cy) {
@@ -275,13 +283,35 @@ M.reprend = function () {
   for (var i = 0; i < this.ents.length; i++) {
     var e = this.ents[i];
     if (e.k === 'culbute' || e.k === 'pampille') { e.x = e.x0; e.y = e.y0; this.init(e); }
+    if (e.k === 'dentier') { e.x = e.x0; e.st = 0; }
     if (e.k === 'dalle') { e.s = 0; e.tt = 0; }
     if (e.k === 'bonus') e.tt = 0;
     if (e.k === 'depart') e.done = false;
     if (e.k === 'boss' && e.s !== 'fini') { var n = e.n; this.init(e); e.n = n; }
     if (e.k === 'grille' && e.auto) { e.o = 1; e.ferme = false; }
   }
+  if (this.maree) this.maree.y = Math.min(this.maree.y0, this.spawn.y + 480);
   this.say('reprend');
+};
+
+/* Trampolines, ballons, tapis roulants, souffleries */
+M.aides = function (dt) {
+  var p = this.p, i, e, bas = p.y + p.h; if (p.hook || p.dead > 0) return;
+  for (i = 0; i < this.aidesL.length; i++) {
+    e = this.aidesL[i];
+    if (e.tt > 0) { e.tt -= dt; if (!this.opt.uvOn && e.k === 'ballon') continue; }
+    if (e.k === 'tapis') { if (p.sol && !p.act && Math.abs(bas - e.y) < 1.5 && p.x + p.w > e.x && p.x < e.x + e.w) this.moveX(p, e.v * dt); continue; }
+    if (e.k === 'vent') { if (p.x + p.w > e.x && p.x < e.x + e.w && bas > e.y && p.y < e.y + e.h) { p.vy = Math.max(p.vy - 3300 * dt, -(e.v || 270)); p.ailes = PHY.ailes; p.canDash = true; p.fallV = 0; } continue; }
+    if (p.vy < 0 || Math.abs(p.x + p.w / 2 - e.x) > 28) continue;
+    if (e.k === 'ressort' ? bas >= e.y - 11 && bas <= e.y + 6 : p.vy > 40 && bas > e.y - 19 && bas < e.y + 12) {
+      p.vy = -(e.v || 480); p.sol = false; p.y -= 1; p.coy = p.buf = 0; p.held = false; p.ailes = PHY.ailes; p.canDash = true; p.fallV = 0; p.dash = 0; p.hookDone = null; e.tt = e.k === 'ballon' ? 2.6 : 0.4; this.say(e.k, e);
+    }
+  }
+};
+/* Marée de Chagrin dans les niveaux verticaux */
+M.monte = function (dt) {
+  var m = this.maree, p = this.p, ec = m.y - p.y - p.h; if (m.y > m.fin) m.y = Math.max(m.fin, m.y - m.v * (this.opt.doux ? 0.7 : 1) * (ec > 620 ? 3.4 : ec > 470 ? 1.6 : 1) * dt);
+  if (p.y + p.h > m.y + 8) { if (this.bon.bouclier > 0) { this.bon.bouclier = 0; m.y += 190; this.say('bouclier'); return; } p.hp = 0; this.say('mal', 0); this.meurt(); }
 };
 
 /* ---- Un pas de simulation ---- */
@@ -299,7 +329,7 @@ M.pas = function (dt, inp) {
   this.pres = null;
   for (i = 0; i < this.actifs.length; i++) {
     e = this.actifs[i];
-    if (e.done || ((e.k === 'pupitre' || e.k === 'sortie') && !e.vis)) continue;
+    if (e.done || ((e.k === 'pupitre' || e.k === 'sortie') && !e.vis) || (e.boss && this.boss && !this.boss.libre)) continue;
     if (Math.abs(p.x + p.w / 2 - e.x) < 34 && Math.abs(p.y + p.h - e.y) < 30) this.pres = e;
   }
   p.act = null;
@@ -309,11 +339,14 @@ M.pas = function (dt, inp) {
       e.p += dt / 1.5; e.nt = (e.nt || 0) - dt;
       if (e.nt <= 0) { e.nt = 0.4; this.noise(e.x, e.y - 10, 260); this.say('grince'); }
       if (e.p >= 1) { e.done = true; this.say('vanne', e); this.ouvre(e.opens); this.dark = 0; }
+    } else if (e.k === 'patient') {
+      e.p += dt / 1.1; e.nt = (e.nt || 0) - dt; if (e.nt <= 0) { e.nt = 0.28; this.say('point', e); }
+      if (e.p >= 1) { e.done = true; p.hp = Math.min(this.maxHp, p.hp + 1); this.say('soin', e); }
     } else if (inp.actP) {
       if (e.k === 'tableau') this.tableau(e); else this.say(e.k, e);
     }
   }
-  this.joueur(dt, inp);
+  this.joueur(dt, inp); this.aides(dt);
   p.still = (Math.abs(p.vx) < 8 && Math.abs(p.vy) < 60 && p.dash <= 0 && !p.hook) ? p.still + dt : 0;
 
   /* Lampe à vernis */
@@ -322,7 +355,7 @@ M.pas = function (dt, inp) {
     for (i = 0; i < this.ents.length; i++) {
       e = this.ents[i]; var d = Math.abs(e.x + (e.w || 0) / 2 - p.x), dy = Math.abs(e.y - p.y);
       if (e.k === 'uv' && d - e.w / 2 < PHY.lampR && dy < PHY.lampR) e.tt = PHY.uvT;
-      if ((e.k === 'culbute' || e.k === 'pampille') && d < 175 && dy < 190) { e.st = PHY.stun; this.say('fige', e); }
+      if ((e.k === 'culbute' || e.k === 'pampille' || e.k === 'dentier') && d < 175 && dy < 190) { e.st = PHY.stun; this.say('fige', e); }
     }
   }
   /* Dangers du décor */
@@ -335,13 +368,14 @@ M.pas = function (dt, inp) {
   if (p.dead > 0) return;
   for (i = 0; i < this.ents.length; i++) { this.ent(this.ents[i], dt); if (p !== this.p || p.dead > 0) return; }
   var lent = this.bon.temps > 0 ? 0.45 : 1;
+  if (this.maree) { this.monte(dt * lent); if (p !== this.p || p.dead > 0) return; }
   if (this.chase) this.parade(dt * lent);
   if (this.boss) this.sourire(this.boss, dt * lent);
 };
 M.tri = function () {
   var f = function (l) { return function (e) { return l.indexOf(e.k) >= 0; }; };
   this.plats = this.ents.filter(f(['mobile', 'dalle', 'uv'])); this.grilles = this.ents.filter(f(['grille']));
-  this.crochets = this.ents.filter(f(['crochet'])); this.actifs = this.ents.filter(f(['vanne', 'tableau', 'pupitre', 'sortie'])); this.trie = true;
+  this.crochets = this.ents.filter(f(['crochet'])); this.actifs = this.ents.filter(f(['vanne', 'tableau', 'pupitre', 'sortie', 'patient'])); this.aidesL = this.ents.filter(f(['ressort', 'ballon', 'tapis', 'vent'])); this.trie = true;
 };
 M.ouvre = function (id) {
   if (!id) return;
@@ -397,6 +431,15 @@ M.ent = function (e, dt) {
       if (this.pret() && hit(p, { x: e.x - 16, y: e.y - 60, w: 32, h: 60 }) && p.sol) { this.over = true; this.chase = null; this.say('fini', e); } break;
     case 'culbute': this.culbute(e, this.bon.temps > 0 ? dt * 0.45 : dt); break;
     case 'pampille': this.pampille(e, this.bon.temps > 0 ? dt * 0.45 : dt); break;
+    case 'dentier': i = this.bon.temps > 0 ? dt * 0.45 : dt; if (e.st > 0) { e.st -= dt; break; }
+      e.x += e.d * (e.v || 74) * i; if (e.x < e.a0 * T) { e.x = e.a0 * T; e.d = 1; } if (e.x + e.w > e.b0 * T) { e.x = e.b0 * T - e.w; e.d = -1; }
+      if (hit(p, { x: e.x + 4, y: e.y + 4, w: e.w - 8, h: e.h - 4 })) this.blesse(e); break;
+    case 'pendule': i = Math.sin((this.t / e.per + (e.ph || 0)) * Math.PI * 2) * e.amp; e.an = i; e.bx = e.x + Math.sin(i) * e.l; e.by = e.y + Math.cos(i) * e.l;
+      if (hit(p, { x: e.bx - 13, y: e.by - 13, w: 26, h: 26 })) this.blesse({ x: e.bx - 10, w: 20 }); break;
+    case 'presse': i = (this.t / e.per + (e.ph || 0)) % 1; e.tr = i > 0.42 && i < 0.55; e.d = i < 0.55 ? 0 : i < 0.61 ? (i - 0.55) / 0.06 : i < 0.76 ? 1 : 1 - (i - 0.76) / 0.24;
+      if (i >= 0.61 && !e.bas) { e.bas = true; if (Math.abs(p.x - e.x) < 420) this.say('presse', e); } if (i < 0.5) e.bas = false;
+      if (i > 0.55 && i < 0.9 && hit(p, { x: e.x + 4, y: e.y + e.d * e.h, w: e.w - 8, h: e.ht })) this.blesse(e); break;
+    case 'maree': if (!e.lu && p.x + p.w > e.x && p.x < e.x + e.w && p.y > e.y && p.y < e.y + e.h) { e.lu = true; this.maree = { y: e.y0, y0: e.y0, fin: e.fin, v: e.v }; this.say('maree', e); } break;
     case 'bonus':
       if (e.tt > 0) { e.tt -= dt; break; }
       if (hit(p, { x: e.x - 16, y: e.y - 16, w: 32, h: 32 })) { this.bon[e.b] = BONUS[e.b]; e.tt = 30; this.say('bonus', e); } break;
@@ -453,7 +496,7 @@ M.sourire = function (b, dt) {
   if (b.s === 'dort') { if (p.x > b.a0 * T) { b.s = 'pause'; b.tt = 2; this.say('boss'); this.ferme(b); } return; }
   for (i = 0; i < this.valves.length; i++) if (this.valves[i].boss && this.valves[i].done) n++;
   if (n > b.n) {
-    b.n = n; b.objs = []; b.s = 'fele'; b.tt = 2.6; b.regard = 0; this.say('fele', n);
+    b.n = n; b.objs = []; b.libre = false; b.ph = 0; b.s = 'fele'; b.tt = 2.6; b.regard = 0; this.say('fele', n);
     if (n >= 3) { b.s = 'fini'; this.say('bossFini'); for (i = 0; i < this.ents.length; i++) if (this.ents[i].k === 'sortie' || this.ents[i].k === 'pupitre') this.ents[i].vis = true; return; }
   }
   b.tt -= dt * k;
@@ -472,7 +515,7 @@ M.sourire = function (b, dt) {
       b.regard = b.tt < 1.55 ? 1 : 0.4;
       if (b.tt < 1.45 && b.tt > 0.15 && !p.act && p.still < 0.05 && p.x > b.a0 * T) this.blesse({ x: p.x - p.dir * 0.1, w: p.w });
     }
-    if (b.tt <= 0) { b.regard = 0; b.s = 'pause'; b.tt = 1.25; }
+    if (b.tt <= 0) { b.regard = 0; b.s = 'pause'; b.tt = b.ph % 3 ? 1.25 : 2.2; if (b.ph % 3 === 0 && !b.libre) { b.libre = true; this.say('bossLibre'); } }
   }
   for (i = b.objs.length - 1; i >= 0; i--) {
     o = b.objs[i];

@@ -20,6 +20,10 @@ var Son = {
       case 'bonus': [660, 880, 1320].forEach(function (f, i) { s.cloche(f, 0.1, i * 0.06); }); break;
       case 'bouclier': s.cloche(1760, 0.16); s.bruit(0.3, { h: 5200, f: 1800, v: 0.2 }); break;
       case 'finBonus': s.note(620, 0.22, { f: 330, v: 0.09, t: 'triangle' }); break;
+      case 'point': s.note(1500 + Math.random() * 300, 0.05, { v: 0.07, t: 'triangle' }); s.bruit(0.05, { h: 5200, v: 0.05 }); break;
+      case 'soin': [523, 659, 784, 1047].forEach(function (f, i) { s.cloche(f, 0.11, i * 0.09); }); break;
+      case 'ressort': s.note(180, 0.34, { f: 900, v: 0.16, t: 'triangle' }); s.note(240, 0.26, { f: 1100, v: 0.06, t: 'square', q: 0.03 }); break;
+      case 'ballon': s.bruit(0.08, { h: 1800, v: 0.35, t: 'highpass' }); s.note(500, 0.16, { f: 980, v: 0.1, t: 'triangle' }); break;
       case 'pas': s.note(p ? 1500 + Math.random() * 300 : 1150, 0.04, { v: p ? 0.05 : 0.016, t: 'triangle' }); s.bruit(0.03, { h: 3400, v: p ? 0.06 : 0.015 }); break;
       case 'pose': s.bruit(0.12, { h: 260, v: clamp(p / 1800, 0.08, 0.35), t: 'lowpass' }); s.note(1300, 0.06, { v: 0.05 }); break;
       case 'eclat': s.cloche(1320 + Math.random() * 260, 0.08); s.cloche(1980, 0.05, 0.07); break;
